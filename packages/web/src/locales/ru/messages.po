@@ -86,11 +86,11 @@ msgid "Assess"
 msgstr "Оценка"
 
 #: src/components/Curriculum.tsx:211
-#: src/components/TaskRow.tsx:19
+#: src/components/TaskRow.tsx:20
 msgid "Assessing"
 msgstr "Оценка"
 
-#: src/components/TaskRow.tsx:21
+#: src/components/TaskRow.tsx:22
 msgid "Assessment done"
 msgstr "Оценка готова"
 
@@ -123,7 +123,7 @@ msgstr "Завершить"
 
 #: app/routes/topic.complete.tsx:40
 #: src/components/Curriculum.tsx:186
-#: src/components/TaskRow.tsx:84
+#: src/components/TaskRow.tsx:92
 msgid "Continue"
 msgstr "Продолжить"
 
@@ -404,19 +404,19 @@ msgstr "Часть {0} из {totalParts}"
 msgid "Part {part}"
 msgstr "Часть {part}"
 
-#: src/components/TaskRow.tsx:27
+#: src/components/TaskRow.tsx:28
 msgid "Part {part} · Feedback"
 msgstr "Часть {part} · Отзыв"
 
-#: src/components/TaskRow.tsx:25
+#: src/components/TaskRow.tsx:26
 msgid "Part {part} · Practice"
 msgstr "Часть {part} · Практика"
 
-#: src/components/TaskRow.tsx:23
+#: src/components/TaskRow.tsx:24
 msgid "Part {part} · Study"
 msgstr "Часть {part} · Изучение"
 
-#: src/components/TaskRow.tsx:29
+#: src/components/TaskRow.tsx:30
 msgid "Part {part} · Write-up"
 msgstr "Часть {part} · Конспект"
 
@@ -654,7 +654,7 @@ msgid "Something went wrong. Please try again."
 msgstr "Что-то пошло не так. Попробуйте ещё раз."
 
 #: src/components/Curriculum.tsx:186
-#: src/components/TaskRow.tsx:84
+#: src/components/TaskRow.tsx:92
 msgid "Start"
 msgstr "Начать"
 
@@ -668,7 +668,7 @@ msgid "Start generating"
 msgstr "Начать генерацию"
 
 #: src/components/Curriculum.tsx:182
-#: src/components/TaskRow.tsx:80
+#: src/components/TaskRow.tsx:81
 #: src/components/TopicHeader.tsx:30
 #: src/components/TopicHeader.tsx:44
 msgid "Start over"
