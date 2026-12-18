@@ -37,6 +37,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Changesets are written against `develop` (feature PRs) and never removed
+      # there, so main imports the pending set at release time. Files already
+      # committed on main are skipped so released changesets cannot re-release.
+      - name: Import pending changesets from develop and staging
+        run: |
+          git fetch origin develop staging
+          if [ ! -f scripts/import-changesets.mjs ]; then
+            echo "::warning::scripts/import-changesets.mjs not on this branch yet — skipping import."
+            exit 0
+          fi
+          node scripts/import-changesets.mjs --sources origin/develop,origin/staging
+          git add .changeset
+          git diff --staged --quiet || git commit -m "chore: import pending changesets from develop [skip ci]"
+
       - name: Exit pre-release mode
         run: |
           if [ -f .changeset/pre.json ]; then
@@ -45,8 +59,26 @@ jobs:
             git commit -m "chore: exit pre-release mode [skip ci]"
           fi
 
+      # A release must actually bump the version; an empty release would collide
+      # with the existing tag at the tagging step, so fail here with a clear message.
       - name: Version packages
-        run: npx changeset version
+        run: |
+          BEFORE=$(node -p "require('./packages/web/package.json').version")
+          npx changeset version
+          AFTER=$(node -p "require('./packages/web/package.json').version")
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "::error::changeset version did not bump the package version (still $AFTER) — there are no pending changesets to release."
+            echo "::error::Refusing to create an empty release. Add a changeset for the work that should ship, then merge again."
+            exit 1
+          fi
+
+      # changesets usually commits these itself; this mirrors the locales step so
+      # CHANGELOG.md is always part of the release flow even if that config changes
+      - name: Commit changelog
+        run: |
+          git add -A .changeset packages/web/package.json
+          [ -e packages/web/CHANGELOG.md ] && git add packages/web/CHANGELOG.md || true
+          git diff --staged --quiet || git commit -m "chore: update changelog [skip ci]"
 
       - name: Generate locales
         run: |
@@ -61,7 +93,12 @@ jobs:
       - name: Tag release
         run: |
           VERSION=$(node -p "require('./packages/web/package.json').version")
-          git tag "v${VERSION}" -m "Release v${VERSION}" || true
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::Tag v${VERSION} already exists on origin — refusing to create a duplicate tag."
+            echo "::error::If you are retrying a failed run, v${VERSION} was likely already released; otherwise packages/web/package.json was not bumped to a new version."
+            exit 1
+          fi
+          git tag "v${VERSION}" -m "Release v${VERSION}"
 
       - name: Push release tags
         run: git push --follow-tags
@@ -72,6 +109,14 @@ jobs:
             git fetch origin $branch
             git checkout $branch
             git merge main --no-edit -X theirs
+            # Drop changesets already released on main so develop/staging merges
+            # cannot carry them back into a future RC or stable release.
+            while read -r changeset_file; do
+              if git log --format= --name-only main -- .changeset/ | grep -qx "$changeset_file"; then
+                git rm -q "$changeset_file"
+              fi
+            done < <(git ls-files '.changeset/*.md')
+            git diff --staged --quiet || git commit -m "chore: remove released changesets [skip ci]"
             git push origin $branch
           done
 
