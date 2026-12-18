@@ -15,7 +15,21 @@ export type LlmStream = {
 
 export type LlmFetcher = (signal: AbortSignal) => Promise<ClientResponse<unknown>>;
 
-export async function* readSSEStream(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+// In-band error frame sent by streaming LLM endpoints when the upstream
+// provider call fails after the 200 response was already committed.
+export type SseErrorFrame = { error: string; code: number | null };
+
+export class LlmStreamError extends Error {
+  readonly code: number | null;
+
+  constructor(message: string, code: number | null) {
+    super(message);
+    this.name = "LlmStreamError";
+    this.code = code;
+  }
+}
+
+export async function* readSSEStream(body: ReadableStream<Uint8Array>): AsyncGenerator<string | SseErrorFrame> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -28,7 +42,19 @@ export async function* readSSEStream(body: ReadableStream<Uint8Array>): AsyncGen
       buffer = lines.pop() ?? "";
       for (const line of lines) {
         if (line.startsWith("data: ")) {
-          yield JSON.parse(line.slice(6)) as string;
+          const parsed: unknown = JSON.parse(line.slice(6));
+          if (typeof parsed === "string") {
+            yield parsed;
+            continue;
+          }
+          if (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            typeof (parsed as { error?: unknown }).error === "string"
+          ) {
+            const { error, code } = parsed as { error: string; code?: unknown };
+            yield { error, code: typeof code === "number" ? code : null };
+          }
         }
       }
     }
@@ -74,6 +100,11 @@ function createStream(fetcher: LlmFetcher): Observable<LlmStreamState> {
         let acc = "";
         for await (const delta of readSSEStream(res.body)) {
           if (controller.signal.aborted) return;
+          if (typeof delta !== "string") {
+            subscriber.next({ status: "error", error: new LlmStreamError(delta.error, delta.code) });
+            subscriber.complete();
+            return;
+          }
           acc += delta;
           subscriber.next({ status: "streaming", text: acc });
         }

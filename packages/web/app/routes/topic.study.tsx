@@ -31,7 +31,7 @@ import { useTopicSession } from "~/hooks/useTopicSession";
 import { apiClient } from "~/lib/apiClient";
 import { getApiErrorMessage } from "~/lib/errors";
 import type { Locale } from "~/lib/i18n";
-import { getLlmStream } from "~/lib/llmStream";
+import { getLlmStream, LlmStreamError } from "~/lib/llmStream";
 import type { Material, PhaseByKey } from "~/lib/phase";
 import { isPhaseReadOnly, parsePart, parsePlan, parseTopicSessionState } from "~/lib/phase";
 import { getTopicLinks } from "~/lib/routes";
@@ -44,6 +44,9 @@ type LoaderResult = (PhaseByKey<"study"> | PhaseByKey<"gaps-review"> | { name: n
 type StreamError = { kind: "rate-limit" | "generic"; message: string };
 
 function toStreamError(err: unknown): StreamError {
+  if (err instanceof LlmStreamError) {
+    return { kind: err.code === 429 ? "rate-limit" : "generic", message: err.message };
+  }
   if (err instanceof Error && "statusCode" in err && (err as { statusCode?: unknown }).statusCode === 429) {
     return { kind: "rate-limit", message: getApiErrorMessage(err, "") };
   }
