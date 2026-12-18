@@ -6,18 +6,31 @@ Follow these steps:
 
 1. Determine today's date in ISO format: `date +%Y-%m-%d`. This is `{date}`.
 
-2. Find the last stable release commit. Run `git log --oneline -50` and look for the most recent `RELEASING:` commit whose body lists package versions **without** a `-rc.` suffix — that is the last stable publish. Call its hash `<last-release-hash>`.
+2. Determine the release version from the version state instead of hand-computing it:
 
-   If a release git tag exists (e.g. `v0.1.0`), use the most recent one instead:
+   - Read the current version: `node -p "require('./packages/web/package.json').version"`.
+   - Run `npx changeset status --output /tmp/changeset-status.json` and read the
+     `newVersion` of the `web` release from that file (delete the file afterwards).
+     This is the version the release flow will produce, taking pending changesets
+     and pre-release mode into account. If the command errors (no pending
+     changeset files) or `releases` is empty, fall back to the package.json
+     version from the first bullet.
+   - If that version ends in a pre-release suffix (`-rc.N`), strip the suffix to
+     get the stable release version (e.g. `0.2.1-rc.3` → `0.2.1`).
+   - Use this as the release version below. Do not derive versions by counting
+     changeset bump types against an initial version by hand.
+
+   If a release git tag already exists for this version (`git tag -l "v<version>"`),
+   stop and tell the user the release was already versioned.
+
+3. Run `git log <last-release-hash>..HEAD --oneline` to get all commits since the last release, where `<last-release-hash>` is the most recent `v*` git tag:
    ```
    git tag -l "v*" --sort=-version:refname | head -5
    ```
 
-3. Run `git log <last-release-hash>..HEAD --oneline` to get all commits since the last release.
-
 4. Run `git diff <last-release-hash>..HEAD --name-only` to get all changed files.
 
-5. Read each pending changeset file in `.changeset/` (ignore `pre.json` and `config.json`) to understand which packages are being bumped and what kind of changes they contain.
+5. Read each pending changeset file in `.changeset/` (ignore `pre.json` and `config.json`) to understand which packages are being bumped and what kind of changes they contain. If there are no changeset files locally, read the pending ones from `origin/develop` instead (`git ls-tree --name-only origin/develop .changeset/`, then `git show origin/develop:<file>`).
 
 6. For each meaningfully changed source file (ignore `CHANGELOG.md`, `package.json` version fields, lockfiles, and changeset files), run `git diff <last-release-hash>..HEAD -- <file>` to understand the actual code changes. Focus on:
    - New exports, functions, types, or modules added
@@ -36,11 +49,11 @@ Follow these steps:
 
 | Package | Version |
 | ------- | ------- |
-| `web`   | `0.1.0` |
+| `web`   | `{version from step 2}` |
 
 <!-- List the package version for this release.
-     Derive version from the changesets + initialVersion in pre.json:
-     initialVersion + changeset bump type = new stable version. -->
+     Use the version derived from packages/web/package.json / changeset status
+     in step 2, not a hand-computed one. -->
 
 ## Highlights
 
