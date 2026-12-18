@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm --filter web exec prisma generate && pnpm --filter web run build"
+  },
+  "deploy": {
+    "startCommand": "pnpm --filter web run start:deploy",
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 300
+  }
+}
