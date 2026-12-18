@@ -4,6 +4,7 @@ export default [
   route("sign-in", "./routes/sign-in.tsx"),
   route("sign-up", "./routes/sign-up.tsx"),
   route("api/*", "./routes/api.ts"),
+  route("healthz", "./routes/healthz.ts"),
   layout("./routes/app-layout.tsx", [
     index("./routes/home.tsx"),
     route("profile", "./routes/profile.tsx"),
