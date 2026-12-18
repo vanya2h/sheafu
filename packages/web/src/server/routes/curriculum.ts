@@ -17,6 +17,7 @@ import { generateGradient, GradientCoverSchema } from "../../lib/gradient";
 import { LOCALES } from "../../lib/i18n";
 import { parseJSON } from "../../lib/json";
 import { db } from "../db";
+import { resolveLlmCredentials } from "../lib/llmConfig";
 import { getProfileContext } from "../lib/profileContext";
 import { streamLLM } from "../lib/streamLLM";
 import type { AuthEnv } from "../middleware/requireAuth";
@@ -266,7 +267,7 @@ export const curriculumRoute = new Hono<AuthEnv>()
     return c.json({ text });
   })
   .post("/curriculums/generate-outline", zValidator("json", generateOutlineSchema), async (c) => {
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
     const { textContent, complexity, feedback, locale } = c.req.valid("json");
     const profile = await getProfileContext(c.var.user.id);
 
@@ -276,10 +277,18 @@ export const curriculumRoute = new Hono<AuthEnv>()
       feedback ? `\n\nFeedback on previous outline:\n${feedback}` : "",
     ].join("");
 
-    return streamLLM({ userId: c.var.user.id, system: OUTLINE_SYSTEM, userMessage, locale, maxTokens: 2000, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "curriculum-outline",
+      system: OUTLINE_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 2000,
+      profile,
+    });
   })
   .post("/curriculums/generate-phase", zValidator("json", generatePhaseSchema), async (c) => {
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
     const { textContent, outline, phaseIndex, completedPhases, complexity, feedback, locale } = c.req.valid("json");
 
     if (phaseIndex >= outline.phases.length) return c.json({ error: "Invalid phase index" }, 400);
@@ -300,11 +309,19 @@ export const curriculumRoute = new Hono<AuthEnv>()
     ].join("");
 
     const profile = await getProfileContext(c.var.user.id);
-    return streamLLM({ userId: c.var.user.id, system: PHASE_SYSTEM, userMessage, locale, maxTokens: 1500, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "curriculum-phase",
+      system: PHASE_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 1500,
+      profile,
+    });
   })
   .post("/curriculums/generate", zValidator("json", generateSchema), async (c) => {
     const { url, feedback, locale } = c.req.valid("json");
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
 
     let pageText: string;
     try {
@@ -325,11 +342,19 @@ export const curriculumRoute = new Hono<AuthEnv>()
       : `Job posting:\n\n${textContent}`;
 
     const profile = await getProfileContext(c.var.user.id);
-    return streamLLM({ userId: c.var.user.id, system: GENERATE_SYSTEM, userMessage, locale, maxTokens: 4000, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "curriculum-generate",
+      system: GENERATE_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 4000,
+      profile,
+    });
   })
   .post("/curriculums/generate-from-pdf", zValidator("form", generateFromPdfSchema), async (c) => {
     const { file, feedback, locale } = c.req.valid("form");
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
     if (file.type !== "application/pdf") return c.json({ error: "File must be a PDF" }, 400);
 
     let textContent: string;
@@ -350,7 +375,15 @@ export const curriculumRoute = new Hono<AuthEnv>()
       : `Job posting:\n\n${textContent}`;
 
     const profile = await getProfileContext(c.var.user.id);
-    return streamLLM({ userId: c.var.user.id, system: GENERATE_SYSTEM, userMessage, locale, maxTokens: 4000, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "curriculum-generate",
+      system: GENERATE_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 4000,
+      profile,
+    });
   })
   .post("/curriculums", zValidator("json", saveSchema), async (c) => {
     const userId = c.get("user").id;
@@ -480,7 +513,7 @@ export const curriculumRoute = new Hono<AuthEnv>()
     return c.json({ ok: true });
   })
   .post("/curriculums/drafts/:id/generate-outline", zValidator("json", draftStreamSchema), async (c) => {
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
     const userId = c.get("user").id;
     const id = c.req.param("id");
     const { feedback, locale } = c.req.valid("json");
@@ -498,6 +531,7 @@ export const curriculumRoute = new Hono<AuthEnv>()
     const profile = await getProfileContext(userId);
     return streamLLM({
       userId,
+      task: "curriculum-outline",
       system: OUTLINE_SYSTEM,
       userMessage,
       locale,
@@ -531,7 +565,7 @@ export const curriculumRoute = new Hono<AuthEnv>()
     });
   })
   .post("/curriculums/drafts/:id/generate-phase", zValidator("json", draftStreamPhaseSchema), async (c) => {
-    if (!process.env.ANTHROPIC_API_KEY) return c.json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!resolveLlmCredentials()) return c.json({ error: "OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set" }, 500);
     const userId = c.get("user").id;
     const id = c.req.param("id");
     const { phaseId, feedback, locale } = c.req.valid("json");
@@ -566,6 +600,7 @@ export const curriculumRoute = new Hono<AuthEnv>()
     const profile = await getProfileContext(userId);
     return streamLLM({
       userId,
+      task: "curriculum-phase",
       system: PHASE_SYSTEM,
       userMessage,
       locale,

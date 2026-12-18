@@ -45,7 +45,7 @@ Turborepo + pnpm workspaces. One package under `packages/`:
 | ------- | ---------------------------------------------------------- |
 | `web`   | Full-stack app — React Router v7 (SSR) + Hono API + Prisma |
 
-Environment variables are loaded from a root `.env` file (see `.env.example`). Required vars: `DATABASE_URL`, `BETTER_AUTH_API_KEY`, `BETTER_AUTH_URL`, `ANTHROPIC_API_KEY`.
+Environment variables are loaded from a root `.env` file (see `.env.example`). Required vars: `DATABASE_URL`, `BETTER_AUTH_API_KEY`, `BETTER_AUTH_URL`, `OPENCODE_API_KEY` (falls back to `ANTHROPIC_API_KEY` for direct Anthropic API access).
 
 ## Web Package Architecture
 

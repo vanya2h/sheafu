@@ -4,10 +4,10 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { Pending, useModelStore } from "rxfy-react";
 import type { Task } from "../data/types";
-import { useProgressData } from "../hooks/useProgressData";
-import { useApiClient } from "../lib/apiClient";
-import type { ActiveSession } from "../lib/models/progress";
-import { ActiveSessionModel } from "../lib/models/progress";
+import type { ActiveSession } from "../hooks/useProgress";
+import { useProgress } from "../hooks/useProgress";
+import { apiClient } from "../lib/apiClient";
+import { PHASE_ROUTES } from "../lib/phase";
 import { getTopicLinks } from "../lib/routes";
 
 import { Button } from "~/components/ui/button";
@@ -112,14 +112,21 @@ function TaskRowBody({
               className="hidden sm:inline-flex"
               onClick={() => {
                 void parseResponse(apiClient.api["topic-sessions"][":taskId"].$delete({ param: { taskId: task.id } }));
-                navigate(getTopicLinks(curriculumId, task.id).index);
+                navigate(getTopicLinks(curriculumId, task.id).choice);
               }}
             >
               <Trans>Start over</Trans>
             </Button>
           )}
-          <Button size="xs" variant="default" onClick={() => navigate(getTopicLinks(curriculumId, task.id).index)}>
-            {session ? <Trans>Continue</Trans> : <Trans>Start</Trans>}
+          <Button
+            size="xs"
+            variant="default"
+            onClick={() => {
+              const links = getTopicLinks(curriculumId, task.id);
+              navigate(activeSession ? `${links.index}/${PHASE_ROUTES[activeSession.name]}` : links.choice);
+            }}
+          >
+            {activeSession ? <Trans>Continue</Trans> : <Trans>Start</Trans>}
           </Button>
         </div>
       )}
