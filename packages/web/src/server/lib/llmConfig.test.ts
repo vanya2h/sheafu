@@ -42,7 +42,14 @@ describe("resolveLlmCredentials", () => {
   it("uses the opencode endpoint when OPENCODE_API_KEY is set", () => {
     process.env.OPENCODE_API_KEY = "oc-test";
     process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    delete process.env.OPENCODE_BASE_URL;
     expect(resolveLlmCredentials()).toEqual({ apiKey: "oc-test", baseURL: OPENCODE_ANTHROPIC_BASE_URL });
+  });
+
+  it("allows OPENCODE_BASE_URL to override the opencode endpoint", () => {
+    process.env.OPENCODE_API_KEY = "oc-test";
+    process.env.OPENCODE_BASE_URL = "http://127.0.0.1:9999";
+    expect(resolveLlmCredentials()).toEqual({ apiKey: "oc-test", baseURL: "http://127.0.0.1:9999" });
   });
 
   it("falls back to direct Anthropic behavior when only ANTHROPIC_API_KEY is set", () => {

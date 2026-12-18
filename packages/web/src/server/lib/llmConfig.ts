@@ -44,7 +44,10 @@ export type LlmCredentials = {
 // working. Returns null when no key is configured at all.
 export function resolveLlmCredentials(): LlmCredentials | null {
   const opencodeKey = process.env.OPENCODE_API_KEY;
-  if (opencodeKey) return { apiKey: opencodeKey, baseURL: OPENCODE_ANTHROPIC_BASE_URL };
+  if (opencodeKey) {
+    const baseURL = process.env.OPENCODE_BASE_URL?.trim() || OPENCODE_ANTHROPIC_BASE_URL;
+    return { apiKey: opencodeKey, baseURL };
+  }
 
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
   if (anthropicKey) return { apiKey: anthropicKey };

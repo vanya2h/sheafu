@@ -43,6 +43,21 @@ pnpm --filter web run db:studio   # Prisma Studio
 
 See [CLAUDE.md](CLAUDE.md) for architecture details (routing layers, auth, Prisma setup, UI conventions).
 
+## Smoke tests (Playwright)
+
+End-to-end smoke tests cover health/auth protection, sign-up and sign-in, CV upload → profile extraction, the full study-session flow (assessment → gaps → study plan/part → hands-on → write-up feedback), curriculum outline/phase generation, and the LLM SSE error/retry path.
+
+```bash
+pnpm --filter web exec playwright install chromium   # once per machine
+pnpm --filter web run smoke                          # one command: scratch DB + stub gateway + app + suite
+```
+
+The runner starts an ephemeral scratch Postgres database (via Docker, falling back to local Postgres binaries; or set `SMOKE_DATABASE_URL` to use your own scratch database), applies migrations, starts the app and a local Anthropic-compatible stub gateway, runs the Playwright suite, and cleans up. LLM calls never hit the real opencode.ai gateway or spend credits.
+
+- By default the app is pointed at the stub gateway via `OPENCODE_BASE_URL`. To point the suite at the real gateway later, change the single LLM base URL env line (e.g. `SMOKE_OPENCODE_BASE_URL=https://opencode.ai/inference/anthropic` with `SMOKE_OPENCODE_API_KEY=...`).
+- Extra Playwright arguments are forwarded: `pnpm --filter web run smoke -- --grep "study"` or `--headed`.
+- Smoke tests are not wired into CI yet.
+
 ## Curriculums
 
 Learning content is defined statically in `packages/web/src/data/curriculums/`. Each curriculum is a `CurriculumDef` with topics and tasks; task IDs are referenced by the `TaskCompletion` and `DailyActivity` Prisma models. Use the `/generate-curriculum` Claude Code skill to scaffold a new curriculum from a job-posting URL.
