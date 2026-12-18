@@ -37,6 +37,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Changesets are written against `develop` (feature PRs); import the pending
+      # set so an RC actually previews the next release. Files already present,
+      # already committed here, already consumed in a pre-release cycle
+      # (.changeset/pre.json), or already released on main are skipped.
+      - name: Import pending changesets from develop and main
+        run: |
+          git fetch origin develop main
+          if [ ! -f scripts/import-changesets.mjs ]; then
+            echo "::warning::scripts/import-changesets.mjs not on this branch yet — skipping import."
+            exit 0
+          fi
+          node scripts/import-changesets.mjs --sources origin/develop,origin/main --skip-recorded --skip-refs origin/main
+          git add .changeset
+          git diff --staged --quiet || git commit -m "chore: import pending changesets from develop [skip ci]"
+
       - name: Enter pre-release mode
         run: |
           if [ ! -f .changeset/pre.json ]; then
@@ -45,16 +60,35 @@ jobs:
             git commit -m "chore: enter pre-release mode [skip ci]"
           fi
 
+      # Skip the rest quietly when there is nothing new to version (e.g. right
+      # after a stable release synced the version back into staging); a genuinely
+      # unexpected duplicate tag still fails loudly below.
       - name: Version packages
-        run: npx changeset version
+        run: |
+          BEFORE=$(node -p "require('./packages/web/package.json').version")
+          npx changeset version
+          AFTER=$(node -p "require('./packages/web/package.json').version")
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "::notice::No new changesets to version on staging (still $AFTER) — skipping RC tag."
+            echo "versioned=false" >> "$GITHUB_ENV"
+          else
+            echo "versioned=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Push version bumps
+        if: env.versioned == 'true'
         run: git push
 
       - name: Tag release
+        if: env.versioned == 'true'
         run: |
           VERSION=$(node -p "require('./packages/web/package.json').version")
-          git tag "v${VERSION}" -m "Release v${VERSION}" || true
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::Tag v${VERSION} already exists on origin but the version step just bumped to it — this should not happen. Refusing to overwrite."
+            exit 1
+          fi
+          git tag "v${VERSION}" -m "Release v${VERSION}"
 
       - name: Push release tags
+        if: env.versioned == 'true'
         run: git push --follow-tags
