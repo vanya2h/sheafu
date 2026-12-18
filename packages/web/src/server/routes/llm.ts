@@ -77,6 +77,7 @@ export const llmRoute = new Hono<AuthEnv>()
     const userMessage = `Topic: "${topic}"\nCurriculum: ${curriculum}${complexityLine(complexity)}`;
     return streamLLM({
       userId: c.var.user.id,
+      task: "assessment",
       system: ASSESSMENT_SYSTEM,
       userMessage,
       locale,
@@ -90,6 +91,7 @@ export const llmRoute = new Hono<AuthEnv>()
     const userMessage = qa.map(({ q, a }, i) => `Q${i + 1}: ${q}\nA${i + 1}: ${a || "(no answer)"}`).join("\n\n");
     return streamLLM({
       userId: c.var.user.id,
+      task: "gaps",
       system: ASSESSMENT_EVAL_SYSTEM,
       userMessage,
       locale,
@@ -102,7 +104,15 @@ export const llmRoute = new Hono<AuthEnv>()
     const profile = await getProfileContext(c.var.user.id);
     const base = `Plan a study session for: "${topic}"\nCurriculum: ${curriculum}${complexityLine(complexity)}`;
     const userMessage = assessmentContext ? `${base}\n\nAssessment context: ${assessmentContext}` : base;
-    return streamLLM({ userId: c.var.user.id, system: PLAN_SYSTEM, userMessage, locale, maxTokens: 600, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "study-plan",
+      system: PLAN_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 600,
+      profile,
+    });
   })
   .post("/llm/study-part", zValidator("json", studyPartSchema), async (c) => {
     const { topic, curriculum, complexity, assessmentContext, partIdx, parts, locale } = c.req.valid("json");
@@ -126,7 +136,15 @@ export const llmRoute = new Hono<AuthEnv>()
       .filter((l) => l !== null)
       .join("\n");
 
-    return streamLLM({ userId: c.var.user.id, system: PART_SYSTEM, userMessage, locale, maxTokens: 3000, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "study-part",
+      system: PART_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 3000,
+      profile,
+    });
   })
   .post("/llm/task-solution", zValidator("json", taskSolutionSchema), async (c) => {
     const { task, hint, locale } = c.req.valid("json");
@@ -134,6 +152,7 @@ export const llmRoute = new Hono<AuthEnv>()
     const userMessage = hint ? `Task: ${task}\nHint: ${hint}` : `Task: ${task}`;
     return streamLLM({
       userId: c.var.user.id,
+      task: "task-solution",
       system: TASK_SOLUTION_SYSTEM,
       userMessage,
       locale,
@@ -149,6 +168,7 @@ export const llmRoute = new Hono<AuthEnv>()
       .join("\n\n");
     return streamLLM({
       userId: c.var.user.id,
+      task: "hands-on-feedback",
       system: HANDS_ON_EVAL_SYSTEM,
       userMessage,
       locale,
@@ -160,5 +180,13 @@ export const llmRoute = new Hono<AuthEnv>()
     const { topic, reflection, locale } = c.req.valid("json");
     const profile = await getProfileContext(c.var.user.id);
     const userMessage = `Topic: "${topic}"\nLearner's reflection: "${reflection}"`;
-    return streamLLM({ userId: c.var.user.id, system: WRITEUP_SYSTEM, userMessage, locale, maxTokens: 250, profile });
+    return streamLLM({
+      userId: c.var.user.id,
+      task: "write-up-feedback",
+      system: WRITEUP_SYSTEM,
+      userMessage,
+      locale,
+      maxTokens: 250,
+      profile,
+    });
   });

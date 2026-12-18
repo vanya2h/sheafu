@@ -4,6 +4,8 @@ import { Hono } from "hono";
 import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { db } from "../db";
+import { resolveLlmCredentials } from "../lib/llmConfig";
+import { getLlmUsageStatus, recordLlmUsage } from "../lib/llmRateLimit";
 import type { AuthEnv } from "../middleware/requireAuth";
 
 const PDF_TEXT_MAX_CHARS = 10_000;
@@ -46,14 +48,21 @@ const uploadSchema = z.object({
   file: z.instanceof(File),
 });
 
-async function extractProfileFromPdfText(text: string): Promise<ProfileExtraction> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+type ProfileExtractionUsage = {
+  inputTokens: number;
+  outputTokens: number;
+};
 
-  const anthropic = new Anthropic({ apiKey });
+async function extractProfileFromPdfText(
+  text: string,
+): Promise<{ profile: ProfileExtraction; usage: ProfileExtractionUsage }> {
+  const credentials = resolveLlmCredentials();
+  if (!credentials) throw new Error("OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set");
+
+  const anthropic = new Anthropic({ apiKey: credentials.apiKey, baseURL: credentials.baseURL });
 
   const message = await anthropic.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-haiku-5-5",
     max_tokens: 800,
     system: EXTRACTION_SYSTEM,
     tools: [
@@ -85,7 +94,13 @@ async function extractProfileFromPdfText(text: string): Promise<ProfileExtractio
   if (!parsed.success) {
     throw new Error("Profile tool call did not match schema");
   }
-  return parsed.data;
+  return {
+    profile: parsed.data,
+    usage: {
+      inputTokens: message.usage.input_tokens ?? 0,
+      outputTokens: message.usage.output_tokens ?? 0,
+    },
+  };
 }
 
 export const profileRoute = new Hono<AuthEnv>()
@@ -105,6 +120,22 @@ export const profileRoute = new Hono<AuthEnv>()
   .post("/profile/upload", zValidator("form", uploadSchema), async (c) => {
     const userId = c.var.user.id;
     const { file } = c.req.valid("form");
+
+    // CV extraction is an LLM call too — share the same per-user hourly token
+    // budget as the streaming endpoints (see llmRateLimit.ts).
+    const status = await getLlmUsageStatus(userId);
+    if (status.remaining <= 0) {
+      const minutes = Math.max(1, Math.ceil((status.resetAt.getTime() - Date.now()) / 60_000));
+      return c.json(
+        {
+          error: `Rate limit exceeded. You've used ${status.used} of ${status.limit} tokens this hour. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+          resetAt: status.resetAt.toISOString(),
+          used: status.used,
+          limit: status.limit,
+        },
+        429,
+      );
+    }
 
     if (file.type !== "application/pdf") {
       return c.json({ error: "File must be a PDF." }, 400);
@@ -126,8 +157,11 @@ export const profileRoute = new Hono<AuthEnv>()
     }
 
     let extracted: ProfileExtraction;
+    let usage: ProfileExtractionUsage;
     try {
-      extracted = await extractProfileFromPdfText(text);
+      const result = await extractProfileFromPdfText(text);
+      extracted = result.profile;
+      usage = result.usage;
     } catch (err) {
       console.error("[profile/upload] extraction error:", err);
       return c.json(
@@ -144,6 +178,8 @@ export const profileRoute = new Hono<AuthEnv>()
       update: { markdown: extracted.markdown },
       create: { userId, markdown: extracted.markdown },
     });
+
+    await recordLlmUsage(userId, usage.inputTokens + usage.outputTokens);
 
     return c.json({
       profile: {
