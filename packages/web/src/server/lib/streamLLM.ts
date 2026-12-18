@@ -2,12 +2,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Locale } from "../../lib/i18n";
 import { localizeSystem } from "../../lib/i18n";
 import { db } from "../db";
+import type { LlmTask } from "./llmConfig";
+import { resolveLlmCredentials, resolveLlmModel } from "./llmConfig";
 import { getLlmUsageStatus, recordLlmUsage } from "./llmRateLimit";
 import type { ProfileContext } from "./profileContext";
 import { appendProfileToSystem } from "./profileContext";
 
 type StreamLLMOptions = {
   userId: string;
+  task: LlmTask;
   system: string;
   userMessage: string;
   locale?: Locale;
@@ -17,8 +20,8 @@ type StreamLLMOptions = {
 };
 
 export async function streamLLM(opts: StreamLLMOptions): Promise<Response> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+  const credentials = resolveLlmCredentials();
+  if (!credentials) throw new Error("OPENCODE_API_KEY (or ANTHROPIC_API_KEY) is not set");
 
   const [status, userRecord] = await Promise.all([
     getLlmUsageStatus(opts.userId),
@@ -40,11 +43,11 @@ export async function streamLLM(opts: StreamLLMOptions): Promise<Response> {
     );
   }
 
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = new Anthropic({ apiKey: credentials.apiKey, baseURL: credentials.baseURL });
   const localized = opts.locale ? localizeSystem(opts.locale, opts.system) : opts.system;
   const finalSystem = appendProfileToSystem(localized, opts.profile ?? null);
   const stream = anthropic.messages.stream({
-    model: "claude-sonnet-4-6",
+    model: resolveLlmModel(opts.task),
     max_tokens: opts.maxTokens,
     system: finalSystem,
     messages: [{ role: "user", content: opts.userMessage }],

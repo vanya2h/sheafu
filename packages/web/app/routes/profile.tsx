@@ -213,7 +213,7 @@ function EmptyState({ user }: { user: { name: string } }) {
       <Card.Entry className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p className="text-xs text-muted-foreground">
           <Trans>
-            Your CV is sent to Anthropic to extract a profile. We don&apos;t store the PDF or its raw text — only the
+            Your CV is analyzed by AI to extract a profile. We don&apos;t store the PDF or its raw text — only the
             structured profile shown below.
           </Trans>
         </p>

@@ -23,7 +23,7 @@ Requirements: Node.js, pnpm, Postgres.
 
 ```bash
 pnpm install
-cp .env.example .env                  # fill in DATABASE_URL, BETTER_AUTH_*, ANTHROPIC_API_KEY
+cp .env.example .env                  # fill in DATABASE_URL, BETTER_AUTH_*, OPENCODE_API_KEY (or legacy ANTHROPIC_API_KEY)
 pnpm --filter web run db:migrate      # apply schema
 pnpm --filter web run dev             # dev server with SSR
 ```

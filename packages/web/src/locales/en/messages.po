@@ -86,11 +86,11 @@ msgid "Assess"
 msgstr "Assess"
 
 #: src/components/Curriculum.tsx:211
-#: src/components/TaskRow.tsx:19
+#: src/components/TaskRow.tsx:20
 msgid "Assessing"
 msgstr "Assessing"
 
-#: src/components/TaskRow.tsx:21
+#: src/components/TaskRow.tsx:22
 msgid "Assessment done"
 msgstr "Assessment done"
 
@@ -123,7 +123,7 @@ msgstr "Complete"
 
 #: app/routes/topic.complete.tsx:40
 #: src/components/Curriculum.tsx:186
-#: src/components/TaskRow.tsx:84
+#: src/components/TaskRow.tsx:92
 msgid "Continue"
 msgstr "Continue"
 
@@ -404,19 +404,19 @@ msgstr "Part {0} of {totalParts}"
 msgid "Part {part}"
 msgstr "Part {part}"
 
-#: src/components/TaskRow.tsx:27
+#: src/components/TaskRow.tsx:28
 msgid "Part {part} · Feedback"
 msgstr "Part {part} · Feedback"
 
-#: src/components/TaskRow.tsx:25
+#: src/components/TaskRow.tsx:26
 msgid "Part {part} · Practice"
 msgstr "Part {part} · Practice"
 
-#: src/components/TaskRow.tsx:23
+#: src/components/TaskRow.tsx:24
 msgid "Part {part} · Study"
 msgstr "Part {part} · Study"
 
-#: src/components/TaskRow.tsx:29
+#: src/components/TaskRow.tsx:30
 msgid "Part {part} · Write-up"
 msgstr "Part {part} · Write-up"
 
@@ -654,7 +654,7 @@ msgid "Something went wrong. Please try again."
 msgstr "Something went wrong. Please try again."
 
 #: src/components/Curriculum.tsx:186
-#: src/components/TaskRow.tsx:84
+#: src/components/TaskRow.tsx:92
 msgid "Start"
 msgstr "Start"
 
@@ -668,7 +668,7 @@ msgid "Start generating"
 msgstr "Start generating"
 
 #: src/components/Curriculum.tsx:182
-#: src/components/TaskRow.tsx:80
+#: src/components/TaskRow.tsx:81
 #: src/components/TopicHeader.tsx:30
 #: src/components/TopicHeader.tsx:44
 msgid "Start over"
@@ -839,8 +839,12 @@ msgid "Your current progress on this topic will be reset."
 msgstr "Your current progress on this topic will be reset."
 
 #: app/routes/profile.tsx:215
-msgid "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
-msgstr "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+msgid "Your CV is analyzed by AI to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+msgstr "Your CV is analyzed by AI to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+
+#: app/routes/profile.tsx:215
+#~ msgid "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+#~ msgstr "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
 
 #: app/routes/profile.tsx:308
 msgid "Your Profile"
