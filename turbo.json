@@ -20,6 +20,7 @@
     }
   },
   "globalEnv": [
+    "OPENCODE_API_KEY",
     "ANTHROPIC_API_KEY",
     "NODE_ENV",
     "DATABASE_URL",

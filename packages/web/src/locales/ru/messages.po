@@ -839,8 +839,12 @@ msgid "Your current progress on this topic will be reset."
 msgstr "Ваш текущий прогресс по этой теме будет сброшен."
 
 #: app/routes/profile.tsx:215
-msgid "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
-msgstr "Ваше резюме отправляется в Anthropic для извлечения профиля. Мы не храним PDF и его исходный текст — только структурированный профиль, показанный ниже."
+msgid "Your CV is analyzed by AI to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+msgstr "Ваше резюме анализирует ИИ для извлечения профиля. Мы не храним PDF и его исходный текст — только структурированный профиль, показанный ниже."
+
+#: app/routes/profile.tsx:215
+#~ msgid "Your CV is sent to Anthropic to extract a profile. We don't store the PDF or its raw text — only the structured profile shown below."
+#~ msgstr "Ваше резюме отправляется в Anthropic для извлечения профиля. Мы не храним PDF и его исходный текст — только структурированный профиль, показанный ниже."
 
 #: app/routes/profile.tsx:308
 msgid "Your Profile"
