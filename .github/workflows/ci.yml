@@ -6,7 +6,7 @@ on:
 
 jobs:
   ci:
-    name: Install, Build, Test & Lint
+    name: Lint, Typecheck & Test
     runs-on: ubuntu-latest
 
     steps:
@@ -23,8 +23,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        run: pnpm run build
+      # pnpm 10 blocks dependency build scripts, so the Prisma client is not
+      # generated during install. Generate it explicitly BEFORE typecheck —
+      # a fresh clone fails typecheck until the client exists.
+      - name: Prisma generate
+        run: pnpm --filter web exec prisma generate
 
       - name: Lint
         run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm --filter web run typecheck
+
+      - name: Test
+        run: pnpm --filter web run test
