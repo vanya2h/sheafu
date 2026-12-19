@@ -3,7 +3,7 @@ import type { Locale } from "../../lib/i18n";
 import { localizeSystem } from "../../lib/i18n";
 import { db } from "../db";
 import type { LlmTask } from "./llmConfig";
-import { resolveLlmCredentials, resolveLlmModel } from "./llmConfig";
+import { resolveLlmCredentials, resolveLlmModel, resolveLlmThinking } from "./llmConfig";
 import { getLlmUsageStatus, recordLlmUsage } from "./llmRateLimit";
 import type { ProfileContext } from "./profileContext";
 import { appendProfileToSystem } from "./profileContext";
@@ -46,11 +46,13 @@ export async function streamLLM(opts: StreamLLMOptions): Promise<Response> {
   const anthropic = new Anthropic({ apiKey: credentials.apiKey, baseURL: credentials.baseURL });
   const localized = opts.locale ? localizeSystem(opts.locale, opts.system) : opts.system;
   const finalSystem = appendProfileToSystem(localized, opts.profile ?? null);
+  const thinking = resolveLlmThinking(opts.task);
   const stream = anthropic.messages.stream({
     model: resolveLlmModel(opts.task),
     max_tokens: opts.maxTokens,
     system: finalSystem,
     messages: [{ role: "user", content: opts.userMessage }],
+    ...(thinking ? { thinking } : {}),
   });
 
   let accumulated = "";

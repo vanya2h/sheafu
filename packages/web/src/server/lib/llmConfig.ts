@@ -32,6 +32,30 @@ export function resolveLlmModel(task: LlmTask): string {
   return LLM_TASK_MODELS[task];
 }
 
+export type LlmThinkingConfig = { type: "disabled" };
+
+// claude-haiku-5-5 enables adaptive thinking by default, which can consume
+// the entire output-token budget before emitting any text. The Haiku-tier
+// tasks stream with small budgets (250-600 tokens), so thinking-only streams
+// time out with zero content. These short-answer tasks don't need reasoning
+// passes: disable thinking so the full budget goes to text (and lower cost).
+export const LLM_TASK_THINKING = {
+  assessment: { type: "disabled" },
+  "study-plan": { type: "disabled" },
+  "hands-on-feedback": { type: "disabled" },
+  "write-up-feedback": { type: "disabled" },
+  gaps: undefined,
+  "study-part": undefined,
+  "task-solution": undefined,
+  "curriculum-outline": undefined,
+  "curriculum-phase": undefined,
+  "curriculum-generate": undefined,
+} as const satisfies Record<LlmTask, LlmThinkingConfig | undefined>;
+
+export function resolveLlmThinking(task: LlmTask): LlmThinkingConfig | undefined {
+  return LLM_TASK_THINKING[task];
+}
+
 export type LlmCredentials = {
   apiKey: string;
   /** Undefined means the SDK default endpoint (https://api.anthropic.com). */
