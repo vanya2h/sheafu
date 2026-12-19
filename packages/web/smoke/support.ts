@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 
 export const TEST_USER = {
   name: "Smoke Test User",
@@ -14,6 +14,67 @@ export const STUDY_TASK = {
 } as const;
 
 export const LLM_OUT_OF_CREDITS_MESSAGE = "The AI provider account is out of credits. Please try again later.";
+
+export const REAL_LLM_TIMEOUT = 120_000;
+
+type ProviderFailureKind = "billing" | "rate-limit" | "auth" | "provider" | "profile-extraction";
+
+const PROVIDER_FAILURE_MESSAGES = {
+  billing: "Provider billing failure (402): the opencode.ai account is out of credits.",
+  "rate-limit": "Provider rate limit (429): opencode.ai is rate limiting requests.",
+  auth: "Provider authentication failure (401/403): check OPENCODE_API_KEY.",
+  provider: "Provider request failed (upstream 5xx/network or malformed response).",
+  "profile-extraction": "CV profile extraction failed (provider may be out of credits, rate limiting, or unreadable).",
+} as const satisfies Record<ProviderFailureKind, string>;
+
+export async function detectProviderFailure(page: Page): Promise<ProviderFailureKind | null> {
+  const text = await page
+    .locator("body")
+    .innerText()
+    .catch(() => "");
+  if (text.includes("The AI provider account is out of credits")) return "billing";
+  if (text.includes("The AI provider is rate limiting requests") || text.includes("hourly LLM usage limit")) {
+    return "rate-limit";
+  }
+  if (text.includes("The AI provider rejected the request")) return "auth";
+  if (text.includes("The AI provider request failed")) return "provider";
+  if (text.includes("parse a profile from this CV")) return "profile-extraction";
+  if (
+    text.includes("Failed to generate questions") ||
+    text.includes("Failed to evaluate answers") ||
+    text.includes("Failed to generate feedback") ||
+    text.includes("Couldn't prepare your study material")
+  ) {
+    return "provider";
+  }
+  return null;
+}
+
+export async function withLlmFailureCheck<T>(page: Page, step: string, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    const failure = await detectProviderFailure(page);
+    if (failure) {
+      throw new Error(
+        `[smoke:real] LLM failure during ${step}: ${PROVIDER_FAILURE_MESSAGES[failure]} Run the free stub suite with \`pnpm --filter web run smoke\` for offline coverage.`,
+      );
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `[smoke:real] LLM step failed during ${step}: ${message}. The provider may have returned an error, empty/unparseable content, or exceeded the per-step timeout; check the gateway balance/rate limit or rerun. Use \`pnpm --filter web run smoke\` for offline coverage.`,
+    );
+  }
+}
+
+export async function expectLlmVisible(
+  page: Page,
+  locator: Locator,
+  step: string,
+  timeout = REAL_LLM_TIMEOUT,
+): Promise<void> {
+  await withLlmFailureCheck(page, step, () => expect(locator).toBeVisible({ timeout }));
+}
 
 export async function setStubScenario(request: APIRequestContext, scenario: { status: number | null }) {
   const response = await request.post(`${STUB_URL}/__scenario`, { data: scenario });
@@ -54,19 +115,38 @@ export async function waitForSessionPhase(
   taskId: string,
   phaseName: string,
   present = true,
+  timeout = 30_000,
 ): Promise<void> {
-  await page.waitForFunction(
-    async ({ taskId, phaseName, present }) => {
-      const response = await fetch(`/api/topic-sessions/${taskId}`);
-      if (!response.ok) return false;
-      const data = (await response.json()) as {
-        state?: { phases?: Record<string, unknown> };
-      };
-      const hasPhase = Boolean(data.state?.phases?.[phaseName]);
-      return hasPhase === present;
-    },
-    { taskId, phaseName, present },
-  );
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          async ({ taskId, phaseName, present }) => {
+            try {
+              const response = await fetch(`/api/topic-sessions/${taskId}`);
+              if (!response.ok) return false;
+              const data = (await response.json()) as {
+                state?: { phases?: Record<string, unknown> };
+              };
+              return Boolean(data.state?.phases?.[phaseName]) === present;
+            } catch {
+              return false;
+            }
+          },
+          { taskId, phaseName, present },
+        ),
+      { timeout },
+    )
+    .toBe(true);
+}
+
+export async function getSessionPhase(request: APIRequestContext, taskId: string, phaseName: string): Promise<unknown> {
+  const response = await request.get(`/api/topic-sessions/${taskId}`);
+  expect(response.status(), `GET /api/topic-sessions/${taskId}`).toBe(200);
+  const data = (await response.json()) as { state?: { phases?: Record<string, unknown> } };
+  const phase = data.state?.phases?.[phaseName];
+  expect(phase, `expected persisted ${phaseName} phase for ${taskId}`).toBeTruthy();
+  return phase;
 }
 
 function escapePdfText(text: string): string {

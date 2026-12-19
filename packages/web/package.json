@@ -19,6 +19,7 @@
     "withenv": "dotenv -e ../../.env",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:real": "pnpm withenv -- node scripts/smoke.mjs --real",
     "i18n:extract": "lingui extract",
     "i18n:compile": "lingui compile",
     "gen:gradient": "node --experimental-strip-types --no-warnings scripts/gen-gradient.ts",
